@@ -1,0 +1,31 @@
+import json
+import random
+import time
+from datetime import datetime
+from kafka import KafkaProducer
+
+producer = KafkaProducer(
+    bootstrap_servers="localhost:9092",
+    value_serializer=lambda v: json.dumps(v).encode("utf-8"),
+    key_serializer=lambda k: k.encode("utf-8"),
+)
+
+stores = ["S01", "S02", "S03", "S04", "S05"]
+products = {"Milk": 60, "Bread": 40, "Rice": 120, "Oil": 150, "Soap": 35}
+
+sale_id = 1000
+while True:
+    sale_id += 1
+    store = random.choice(stores)
+    product = random.choice(list(products))
+    sale = {
+        "sale_id": sale_id,
+        "store_id": store,
+        "product": product,
+        "quantity": random.randint(1, 5),
+        "price": products[product],
+        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    producer.send("retail-sales", key=store, value=sale)
+    print("Sent:", sale)
+    time.sleep(1)
