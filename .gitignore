@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 .env
 spark-warehouse/
+output/
+checkpoint/
+output/
+checkpoint/
+error_log.txt
