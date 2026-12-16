@@ -2,9 +2,18 @@
 
 A real-time data pipeline that streams simulated retail sales through Kafka, processes them with Spark Structured Streaming, stores them as Parquet, and uploads them to AWS S3.
 
-## Architecture
 
-producer.py -> Kafka -> Spark Structured Streaming -> Parquet -> AWS S3 -> Spark SQL
+## architecture
+
+```mermaid
+flowchart LR
+    A[producer.py<br/>fake sales] -->|push| B[Kafka<br/>retail-sales]
+    B -->|pull| C[Spark Structured Streaming<br/>1-min window]
+    C --> D[Parquet<br/>laptop]
+    D -->|aws s3 cp| E[AWS S3]
+    E --> F[Spark SQL queries]
+```
+
 
 ## Tech Stack
 
