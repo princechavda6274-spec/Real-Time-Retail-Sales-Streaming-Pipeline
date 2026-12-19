@@ -40,7 +40,21 @@ window_start, window_end, store_id, total_sales
 4. `aws s3 cp output/sales_per_minute s3://<your-bucket>/sales_per_minute --recursive`
 5. `python query_sales.py`
 
+## Run with Docker (Spark in Linux)
+
+## Run with Docker (Spark in Linux)
+
+```bash
+docker compose up -d
+docker exec -it kafka /opt/kafka/bin/kafka-topics.sh --create --topic retail-sales --partitions 3 --bootstrap-server localhost:9092
+python producer.py
+docker exec -it spark /opt/spark/bin/spark-submit --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1,org.apache.hadoop:hadoop-aws:3.3.4 /app/spark_to_s3.py
+```
+
+Parquet direct `s3://prince.chavda-6274/sales_per_minute_docker/` ma lakhay che.
+
 ## Notes
 
-- Direct `s3a://` streaming write hit a Windows state-store issue, so Parquet is written locally and uploaded with the AWS CLI.
+- Direct `s3a://` write Windows ma state-store bug (`1.delta`) ne karane na chalyu, etle Spark Docker (Linux) ma chalavyo, ane direct S3 write chalyu.
+- Bucket region `ap-southeast-2` (Sydney), etle `fs.s3a.endpoint` set karyu che.
 - AWS keys are never stored in the repo.
