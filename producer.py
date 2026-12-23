@@ -13,6 +13,16 @@ producer = KafkaProducer(
 stores = ["S01", "S02", "S03", "S04", "S05"]
 products = {"Milk": 60, "Bread": 40, "Rice": 120, "Oil": 150, "Soap": 35}
 
+def make_bad(sale):
+    kind = random.choice(["no_store", "neg_price", "text_price"])
+    if kind == "no_store":
+        sale["store_id"] = ""
+    elif kind == "neg_price":
+        sale["price"] = -sale["price"]
+    else:
+        sale["price"] = "abc"
+    return sale
+
 sale_id = 1000
 while True:
     sale_id += 1
@@ -26,6 +36,8 @@ while True:
         "price": products[product],
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
+    if random.random() < 0.1:
+        sale = make_bad(sale)
     producer.send("retail-sales", key=store, value=sale)
     print("Sent:", sale)
     time.sleep(1)
