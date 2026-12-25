@@ -1,5 +1,5 @@
 from pyspark.sql import SparkSession
-from pyspark.sql.functions import from_json, col, to_timestamp, window, sum as _sum, current_timestamp
+from pyspark.sql.functions import from_json, col, to_timestamp, window, sum as _sum, current_timestamp, when
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType
 
 spark = (
@@ -35,23 +35,26 @@ raw = (
 parsed = raw.select(
     col("value").cast("string").alias("raw_value"),
     from_json(col("value").cast("string"), schema).alias("d"),
+).withColumn(
+    "event_time_parsed", to_timestamp(col("d.timestamp"), "yyyy-MM-dd HH:mm:ss")
+).withColumn(
+    "reason",
+    when(col("d").isNull(), "not_json_or_corrupt")
+    .when(col("d.store_id").isNull() | (col("d.store_id") == ""), "store_missing")
+    .when(col("d.quantity").isNull() | (col("d.quantity") <= 0), "bad_quantity")
+    .when(col("d.price").isNull() | (col("d.price") <= 0), "bad_price")
+    .when(col("event_time_parsed").isNull(), "bad_timestamp")
 )
-
-is_bad = (
-    col("d").isNull()
-
-    | col("d.store_id").isNull() | (col("d.store_id") == "")
-    | col("d.quantity").isNull() | (col("d.quantity") <= 0)
-    | col("d.price").isNull() | (col("d.price") <= 0)
-)
-
 sales = (
-    parsed.filter(~is_bad).select("d.*")
-    .withColumn("event_time", to_timestamp("timestamp", "yyyy-MM-dd HH:mm:ss"))
+    parsed.filter(col("reason").isNull())
+    .select("d.*", "event_time_parsed")
+    .withColumnRenamed("event_time_parsed", "event_time")
     .withColumn("amount", col("quantity") * col("price"))
 )
-
-bad = parsed.filter(is_bad).select("raw_value", current_timestamp().alias("received_at"))
+bad = (
+    parsed.filter(col("reason").isNotNull())
+    .select("raw_value", "reason", current_timestamp().alias("received_at"))
+)
 
 per_minute = (
     sales.withWatermark("event_time", "1 minute")
@@ -77,11 +80,10 @@ good_q = (
 bad_q = (
     bad.writeStream.outputMode("append")
     .format("parquet")
-    .option("path", "s3a://prince.chavda-6274/bad_records_docker_v2")
-    .option("checkpointLocation", "/tmp/ckpt/bad_records_v2")
+    .option("path", "s3a://prince.chavda-6274/bad_records_docker_v3")
+    .option("checkpointLocation", "/tmp/ckpt/bad_records_v3")
     .trigger(processingTime="30 seconds")
     .start()
 )
 spark.streams.awaitAnyTermination()
 
-good_q.awaitTermination()
