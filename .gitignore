@@ -7,3 +7,4 @@ checkpoint/
 output/
 checkpoint/
 error_log.txt
+spark.log

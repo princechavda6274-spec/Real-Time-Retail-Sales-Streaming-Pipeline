@@ -68,19 +68,20 @@ per_minute = (
 good_q = (
     per_minute.writeStream.outputMode("append")
     .format("parquet")
-    .option("path", "s3a://prince.chavda-6274/sales_per_minute_docker")
-    .option("checkpointLocation", "/tmp/ckpt/sales_per_minute_v3")
+    .option("path", "s3a://prince.chavda-6274/sales_per_minute_docker_v2")
+    .option("checkpointLocation", "/tmp/ckpt/sales_per_minute_v4")
     .trigger(processingTime="30 seconds")
     .start()
 )
 
-# bad_q = (
-#     bad.writeStream.outputMode("append")
-#     .format("parquet")
-#     .option("path", "s3a://prince.chavda-6274/bad_records_docker")
-#     .option("checkpointLocation", "/tmp/ckpt/bad_records")
-#     .trigger(processingTime="30 seconds")
-#     .start()
-# )
+bad_q = (
+    bad.writeStream.outputMode("append")
+    .format("parquet")
+    .option("path", "s3a://prince.chavda-6274/bad_records_docker_v2")
+    .option("checkpointLocation", "/tmp/ckpt/bad_records_v2")
+    .trigger(processingTime="30 seconds")
+    .start()
+)
+spark.streams.awaitAnyTermination()
 
 good_q.awaitTermination()
