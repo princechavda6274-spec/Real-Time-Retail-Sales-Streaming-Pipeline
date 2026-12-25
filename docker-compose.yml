@@ -23,7 +23,11 @@ services:
       - kafka
     volumes:
       - ./:/app
+      - spark_ckpt:/tmp/ckpt
     working_dir: /app
     env_file:
       - .env
     command: ["sleep", "infinity"]
+
+volumes:
+  spark_ckpt:

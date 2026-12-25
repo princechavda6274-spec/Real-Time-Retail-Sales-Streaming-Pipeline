@@ -39,12 +39,24 @@ parsed = raw.select(
     "event_time_parsed", to_timestamp(col("d.timestamp"), "yyyy-MM-dd HH:mm:ss")
 ).withColumn(
     "reason",
-    when(col("d").isNull(), "not_json_or_corrupt")
+    when(
+        col("d").isNull()
+        | (
+            col("d.sale_id").isNull()
+            & col("d.store_id").isNull()
+            & col("d.product").isNull()
+            & col("d.quantity").isNull()
+            & col("d.price").isNull()
+            & col("d.timestamp").isNull()
+        ),
+        "not_json_or_corrupt",
+    )
     .when(col("d.store_id").isNull() | (col("d.store_id") == ""), "store_missing")
     .when(col("d.quantity").isNull() | (col("d.quantity") <= 0), "bad_quantity")
     .when(col("d.price").isNull() | (col("d.price") <= 0), "bad_price")
     .when(col("event_time_parsed").isNull(), "bad_timestamp")
 )
+
 sales = (
     parsed.filter(col("reason").isNull())
     .select("d.*", "event_time_parsed")
@@ -56,9 +68,13 @@ bad = (
     .select("raw_value", "reason", current_timestamp().alias("received_at"))
 )
 
-per_minute = (
+deduped = (
     sales.withWatermark("event_time", "1 minute")
-    .groupBy(window("event_time", "1 minute"), "store_id")
+    .dropDuplicates(["sale_id", "store_id", "event_time"])
+)
+
+per_minute = (
+    deduped.groupBy(window("event_time", "1 minute"), "store_id")
     .agg(_sum("amount").alias("total_sales"))
     .select(
         col("window.start").alias("window_start"),
@@ -71,12 +87,11 @@ per_minute = (
 good_q = (
     per_minute.writeStream.outputMode("append")
     .format("parquet")
-    .option("path", "s3a://prince.chavda-6274/sales_per_minute_docker_v2")
-    .option("checkpointLocation", "/tmp/ckpt/sales_per_minute_v4")
+    .option("path", "s3a://prince.chavda-6274/sales_per_minute_docker_v3")
+    .option("checkpointLocation", "/tmp/ckpt/sales_per_minute_v5")
     .trigger(processingTime="30 seconds")
     .start()
 )
-
 bad_q = (
     bad.writeStream.outputMode("append")
     .format("parquet")
