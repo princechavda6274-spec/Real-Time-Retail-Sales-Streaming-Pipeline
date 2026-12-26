@@ -6,9 +6,8 @@ spark = (
     .getOrCreate()
 )
 spark.sparkContext.setLogLevel("ERROR")
-
-print("=== 1) GOOD SALES (sales_per_minute_docker_v2) ===")
-good = spark.read.parquet("/app/output/sales_v2")
+print("=== 1) GOOD SALES (sales_per_minute_docker_v4) ===")
+good = spark.read.parquet("/app/output/sales_v4")
 good.createOrReplaceTempView("sales")
 print("Good rows:", good.count())
 spark.sql("""
@@ -17,9 +16,8 @@ spark.sql("""
     GROUP BY store_id
     ORDER BY total DESC
 """).show()
-
-print("=== 2) BAD RECORDS (bad_records_docker_v3) ===")
-bad = spark.read.parquet("/app/output/bad_v3")
+print("=== 2) BAD RECORDS (bad_records_docker_v4) ===")
+bad = spark.read.parquet("/app/output/bad_v4")
 bad.createOrReplaceTempView("bad")
 print("Bad rows:", bad.count())
 spark.sql("""
@@ -28,8 +26,6 @@ spark.sql("""
     GROUP BY reason
     ORDER BY cnt DESC
 """).show(truncate=False)
-
 print("=== 3) SAMPLE BAD RECORDS ===")
 bad.select("reason", "raw_value").show(10, truncate=False)
-
 spark.stop()
